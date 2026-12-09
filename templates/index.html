@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ config.company_name or 'VanguardERP' }} — Complete Enterprise ERP</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; animation: fadeIn 0.2s ease-in-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .nav-item.active { background: linear-gradient(135deg, #4f46e5, #6366f1); color: #fff; box-shadow: 0 8px 20px -6px rgba(79,70,229,0.55); }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 flex min-h-screen">
+
+  <aside class="w-72 bg-slate-950 text-slate-300 flex flex-col shrink-0">
+    <div class="p-6 border-b border-slate-800/80">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-400 flex items-center justify-center text-slate-950 font-extrabold text-lg shadow-lg">
+          V
+        </div>
+        <div>
+          <span class="text-white font-extrabold text-lg tracking-tight block">Vanguard<span class="text-indigo-400">ERP</span></span>
+          <span class="text-[11px] text-slate-400">{{ config.fiscal_year or 'FY 2026-27' }} • Python Edition</span>
+        </div>
+      </div>
+    </div>
+
+    <nav class="flex-1 overflow-y-auto p-4 space-y-1 text-sm">
+      <button onclick="showTab('overview')" data-tab="overview" class="nav-item active w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium transition">
+        <span>📊 Executive Overview</span>
+      </button>
+      <button onclick="showTab('crm')" data-tab="crm" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium transition hover:bg-slate-900">
+        <span>🤝 1. CRM & Leads</span>
+        <span class="text-xs bg-slate-800 px-2 py-0.5 rounded-full">{{ customers|length }}</span>
+      </button>
+      <button onclick="showTab('sales')" data-tab="sales" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium transition hover:bg-slate-900">
+        <span>💼 2. Sales & Billing</span>
+        <span class="text-xs bg-slate-800 px-2 py-0.5 rounded-full">{{ sales_docs|length }}</span>
+      </button>
+      <button onclick="showTab('purchase')" data-tab="purchase" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium transition hover:bg-slate-900">
+        <span>🛒 3. Purchase & Vendors</span>
+        <span class="text-xs bg-slate-800 px-2 py-0.5 rounded-full">{{ suppliers|length }}</span>
+      </button>
+      <button onclick="showTab('inventory')" data-tab="inventory" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium transition hover:bg-slate-900">
+        <span>📦 4. Inventory & Stock</span>
+        {% if low_stock_count > 0 %}
+        <span class="text-xs bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full">{{ low_stock_count }} low</span>
+        {% endif %}
+      </button>
+      <button onclick="showTab('accounting')" data-tab="accounting" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium transition hover:bg-slate-900">
+        <span>💰 5. Accounting & GST</span>
+      </button>
+      <button onclick="showTab('hr')" data-tab="hr" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium transition hover:bg-slate-900">
+        <span>👥 6. HR & Payroll</span>
+        <span class="text-xs bg-slate-800 px-2 py-0.5 rounded-full">{{ employees|length }}</span>
+      </button>
+      <button onclick="showTab('projects')" data-tab="projects" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium transition hover:bg-slate-900">
+        <span>📋 7. Projects & Tasks</span>
+      </button>
+      <button onclick="showTab('operations')" data-tab="operations" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium transition hover:bg-slate-900">
+        <span>⚙️ 8. Operations</span>
+      </button>
+      <button onclick="showTab('reports')" data-tab="reports" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium transition hover:bg-slate-900">
+        <span>📈 9. Reports & Analytics</span>
+      </button>
+      <button onclick="showTab('system')" data-tab="system" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium transition hover:bg-slate-900">
+        <span>🛡️ 10. System & Audit</span>
+      </button>
+    </nav>
+
+    <div class="p-4 border-t border-slate-800/80">
+      <form action="/reset-demo" method="POST" onsubmit="return confirm('Reset database to default demo data?')">
+        <button type="submit" class="w-full py-2 px-3 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition">
+          ↻ Reset Demo Database
+        </button>
+      </form>
+    </div>
+  </aside>
+
+  <div class="flex-1 flex flex-col min-w-0">
+    <header class="bg-white border-b border-slate-200 px-8 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 id="header-title" class="text-xl font-bold text-slate-900">Executive Overview</h1>
+        <p class="text-xs text-slate-500">{{ config.company_name }} • Currency: {{ config.currency }} • Default GST: {{ config.default_gst }}</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">
+          ● SQLite Live DB Connected
+        </span>
+        <div class="w-9 h-9 rounded-full bg-indigo-600 text-white font-bold text-xs flex items-center justify-center">AS</div>
+      </div>
+    </header>
+
+    <main class="flex-1 p-6 lg:p-8 overflow-y-auto space-y-6">
+
+      <section id="tab-overview" class="tab-panel active space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+            <p class="text-xs font-semibold uppercase text-slate-400">Sales Pipeline & Invoices</p>
+            <p class="text-2xl font-extrabold text-slate-900 mt-1">₹{{ "{:,.2f}".format(total_sales) }}</p>
+            <p class="text-xs text-emerald-600 font-medium mt-2">Orders & Invoices active</p>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+            <p class="text-xs font-semibold uppercase text-slate-400">Net Profit (Ledger)</p>
+            <p class="text-2xl font-extrabold {{ 'text-emerald-600' if net_profit >= 0 else 'text-rose-600' }} mt-1">₹{{ "{:,.2f}".format(net_profit) }}</p>
+            <p class="text-xs text-slate-500 mt-2">Income ₹{{ "{:,.0f}".format(income_sum) }} vs Exp ₹{{ "{:,.0f}".format(expense_sum) }}</p>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+            <p class="text-xs font-semibold uppercase text-slate-400">Inventory Valuation</p>
+            <p class="text-2xl font-extrabold text-indigo-600 mt-1">₹{{ "{:,.2f}".format(stock_value) }}</p>
+            <p class="text-xs text-amber-600 font-medium mt-2">{{ low_stock_count }} low-stock alert(s)</p>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+            <p class="text-xs font-semibold uppercase text-slate-400">Active Workforce</p>
+            <p class="text-2xl font-extrabold text-slate-900 mt-1">{{ employees|length }} Staff</p>
+            <p class="text-xs text-slate-500 mt-2">{{ branches|length }} Branches & {{ warehouses|length }} Warehouses</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
+            <h3 class="font-bold text-slate-800 mb-4">Financial Cashflow Overview</h3>
+            <canvas id="financeChart" height="170"></canvas>
+          </div>
+          <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
+            <h3 class="font-bold text-slate-800 mb-4">Stock Quantities by SKU</h3>
+            <canvas id="stockChart" height="170"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-crm" class="tab-panel space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <form action="/crm/add" method="POST" class="bg-white p-6 rounded-2xl border border-slate-200 space-y-3 h-fit">
+            <h3 class="font-bold text-slate-800 text-base">Add Customer / Lead</h3>
+            <input name="name" required placeholder="Contact Full Name" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="company" placeholder="Company Name" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="email" type="email" placeholder="Email Address" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="phone" placeholder="Phone / WhatsApp" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <select name="stage" class="w-full px-3 py-2 text-sm border rounded-xl bg-white">
+              <option value="Lead">Lead</option>
+              <option value="Follow-Up">Follow-Up</option>
+              <option value="Customer">Customer</option>
+            </select>
+            <input name="followup_date" type="date" value="{{ today }}" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <textarea name="notes" rows="2" placeholder="Communication & follow-up notes..." class="w-full px-3 py-2 text-sm border rounded-xl"></textarea>
+            <button class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold">Save CRM Record</button>
+          </form>
+
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div class="p-5 border-b"><h3 class="font-bold text-slate-800">CRM Directory, Leads & Follow-Ups</h3></div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                  <tr><th class="py-3 px-4">Contact & Company</th><th class="py-3 px-4">Stage</th><th class="py-3 px-4">Follow-Up</th><th class="py-3 px-4">History / Notes</th></tr>
+                </thead>
+                <tbody class="divide-y">
+                  {% for c in customers %}
+                  <tr>
+                    <td class="py-3 px-4"><p class="font-semibold text-slate-900">{{ c.name }}</p><p class="text-xs text-slate-500">{{ c.company }} • {{ c.phone }}</p></td>
+                    <td class="py-3 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">{{ c.stage }}</span></td>
+                    <td class="py-3 px-4 text-xs font-mono">{{ c.followup_date }}</td>
+                    <td class="py-3 px-4 text-xs text-slate-600">{{ c.notes }}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-sales" class="tab-panel space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <form action="/sales/add" method="POST" class="bg-white p-6 rounded-2xl border border-slate-200 space-y-3 h-fit">
+            <h3 class="font-bold text-slate-800 text-base">Create Sales Document</h3>
+            <select name="doc_type" class="w-full px-3 py-2 text-sm border rounded-xl bg-white">
+              <option>Invoice</option>
+              <option>Sales Order</option>
+              <option>Quotation</option>
+              <option>Sales Return</option>
+            </select>
+            <input name="customer_name" required placeholder="Customer Name" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="amount" type="number" step="0.01" required placeholder="Amount (₹)" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="gst_rate" type="number" step="0.5" value="18.0" placeholder="GST %" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <select name="payment_status" class="w-full px-3 py-2 text-sm border rounded-xl bg-white">
+              <option>Paid</option>
+              <option>Pending</option>
+              <option>Partial</option>
+              <option>Adjusted</option>
+            </select>
+            <input name="date" type="date" value="{{ today }}" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <button class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold">Issue Document</button>
+          </form>
+
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div class="p-5 border-b"><h3 class="font-bold text-slate-800">Quotations, Orders, Invoices & Returns</h3></div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                  <tr><th class="py-3 px-4">Doc #</th><th class="py-3 px-4">Type</th><th class="py-3 px-4">Customer</th><th class="py-3 px-4 text-right">Amount</th><th class="py-3 px-4">Payment</th></tr>
+                </thead>
+                <tbody class="divide-y">
+                  {% for s in sales_docs %}
+                  <tr>
+                    <td class="py-3 px-4 font-mono text-xs font-bold text-indigo-600">{{ s.doc_number }}</td>
+                    <td class="py-3 px-4 font-medium">{{ s.doc_type }}</td>
+                    <td class="py-3 px-4">{{ s.customer_name }}</td>
+                    <td class="py-3 px-4 text-right font-bold">₹{{ "{:,.2f}".format(s.amount) }}</td>
+                    <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100">{{ s.payment_status }}</span></td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-purchase" class="tab-panel space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <form action="/purchase/supplier/add" method="POST" class="bg-white p-6 rounded-2xl border border-slate-200 space-y-3">
+            <h3 class="font-bold text-slate-800">Register Supplier / Vendor</h3>
+            <input name="name" required placeholder="Supplier Company Name" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <div class="grid grid-cols-2 gap-3">
+              <input name="contact" placeholder="Contact Person" class="w-full px-3 py-2 text-sm border rounded-xl" />
+              <input name="gstin" placeholder="GSTIN" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <input name="email" placeholder="Vendor Email" class="w-full px-3 py-2 text-sm border rounded-xl" />
+              <input name="balance" type="number" step="0.01" value="0" placeholder="Opening Balance" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            </div>
+            <button class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold">Add Supplier</button>
+          </form>
+
+          <form action="/purchase/doc/add" method="POST" class="bg-white p-6 rounded-2xl border border-slate-200 space-y-3">
+            <h3 class="font-bold text-slate-800">Purchase Order / Bill / Return</h3>
+            <div class="grid grid-cols-2 gap-3">
+              <select name="doc_type" class="w-full px-3 py-2 text-sm border rounded-xl bg-white">
+                <option>Purchase Order</option>
+                <option>Purchase Invoice</option>
+                <option>Purchase Return</option>
+              </select>
+              <select name="payment_status" class="w-full px-3 py-2 text-sm border rounded-xl bg-white">
+                <option>Paid</option>
+                <option>Pending</option>
+                <option>Adjusted</option>
+              </select>
+            </div>
+            <input name="supplier_name" required placeholder="Supplier Name" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <div class="grid grid-cols-2 gap-3">
+              <input name="amount" type="number" step="0.01" required placeholder="Amount (₹)" class="w-full px-3 py-2 text-sm border rounded-xl" />
+              <input name="date" type="date" value="{{ today }}" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            </div>
+            <button class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-semibold">Record Purchase</button>
+          </form>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div class="p-4 border-b font-bold text-slate-800">Suppliers & Balances</div>
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="py-3 px-4">Supplier</th><th class="py-3 px-4">GSTIN</th><th class="py-3 px-4 text-right">Due</th></tr></thead>
+              <tbody class="divide-y">
+                {% for sup in suppliers %}
+                <tr><td class="py-3 px-4 font-semibold">{{ sup.name }}</td><td class="py-3 px-4 font-mono text-xs">{{ sup.gstin }}</td><td class="py-3 px-4 text-right font-bold">₹{{ "{:,.2f}".format(sup.balance) }}</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div class="p-4 border-b font-bold text-slate-800">Purchase Orders & Bills</div>
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="py-3 px-4">Doc #</th><th class="py-3 px-4">Type</th><th class="py-3 px-4">Supplier</th><th class="py-3 px-4 text-right">Amount</th></tr></thead>
+              <tbody class="divide-y">
+                {% for pd in purchase_docs %}
+                <tr><td class="py-3 px-4 font-mono text-xs text-indigo-600">{{ pd.doc_number }}</td><td class="py-3 px-4">{{ pd.doc_type }}</td><td class="py-3 px-4">{{ pd.supplier_name }}</td><td class="py-3 px-4 text-right font-bold">₹{{ "{:,.2f}".format(pd.amount) }}</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-inventory" class="tab-panel space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <form action="/inventory/product/add" method="POST" class="bg-white p-6 rounded-2xl border border-slate-200 space-y-3">
+            <h3 class="font-bold text-slate-800">Add Product to Catalog</h3>
+            <div class="grid grid-cols-2 gap-3">
+              <input name="sku" required placeholder="SKU (e.g. PRD-1009)" class="w-full px-3 py-2 text-sm border rounded-xl" />
+              <input name="name" required placeholder="Product Name" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <input name="category" value="Equipment" placeholder="Category" class="w-full px-3 py-2 text-sm border rounded-xl" />
+              <select name="warehouse" class="w-full px-3 py-2 text-sm border rounded-xl bg-white">
+                {% for w in warehouses %}<option>{{ w.name }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="grid grid-cols-4 gap-2">
+              <input name="price" type="number" step="0.01" required placeholder="Sell ₹" class="px-2.5 py-2 text-sm border rounded-xl" />
+              <input name="cost" type="number" step="0.01" required placeholder="Cost ₹" class="px-2.5 py-2 text-sm border rounded-xl" />
+              <input name="stock" type="number" required placeholder="Stock" class="px-2.5 py-2 text-sm border rounded-xl" />
+              <input name="min_stock" type="number" value="10" placeholder="Min" class="px-2.5 py-2 text-sm border rounded-xl" />
+            </div>
+            <button class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold">Add Product</button>
+          </form>
+
+          <form action="/inventory/move" method="POST" class="bg-white p-6 rounded-2xl border border-slate-200 space-y-3">
+            <h3 class="font-bold text-slate-800">Stock In / Out / Warehouse Transfer</h3>
+            <select name="product_id" class="w-full px-3 py-2 text-sm border rounded-xl bg-white">
+              {% for p in products %}
+              <option value="{{ p.id }}">{{ p.name }} (Stock: {{ p.stock }} @ {{ p.warehouse }})</option>
+              {% endfor %}
+            </select>
+            <div class="grid grid-cols-2 gap-3">
+              <select name="movement_type" class="w-full px-3 py-2 text-sm border rounded-xl bg-white">
+                <option>Stock In</option>
+                <option>Stock Out</option>
+                <option>Transfer</option>
+              </select>
+              <input name="qty" type="number" min="1" value="5" required class="w-full px-3 py-2 text-sm border rounded-xl" />
+            </div>
+            <input name="source_dest" placeholder="Destination Warehouse or Reference" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <button class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold">Execute Stock Movement</button>
+          </form>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div class="p-5 border-b flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-bold text-slate-800">Inventory & Low-Stock Monitor</h3>
+            <span class="text-xs text-slate-500">Warehouses: {% for w in warehouses %}{{ w.name }} ({{ w.location }}){% if not loop.last %} • {% endif %}{% endfor %}</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                <tr><th class="py-3 px-4">SKU</th><th class="py-3 px-4">Product</th><th class="py-3 px-4">Warehouse</th><th class="py-3 px-4 text-center">Stock</th><th class="py-3 px-4 text-right">Price</th><th class="py-3 px-4">Alert</th></tr>
+              </thead>
+              <tbody class="divide-y">
+                {% for p in products %}
+                <tr>
+                  <td class="py-3 px-4 font-mono text-xs">{{ p.sku }}</td>
+                  <td class="py-3 px-4 font-semibold">{{ p.name }}</td>
+                  <td class="py-3 px-4 text-xs">{{ p.warehouse }}</td>
+                  <td class="py-3 px-4 text-center font-bold">{{ p.stock }}</td>
+                  <td class="py-3 px-4 text-right">₹{{ "{:,.2f}".format(p.price) }}</td>
+                  <td class="py-3 px-4">
+                    {% if p.stock <= p.min_stock %}
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-700">Low Stock (Min {{ p.min_stock }})</span>
+                    {% else %}
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">Healthy</span>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-accounting" class="tab-panel space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div class="bg-white p-5 rounded-2xl border"><p class="text-xs text-slate-400 uppercase font-semibold">Total Income</p><p class="text-xl font-extrabold text-emerald-600 mt-1">₹{{ "{:,.2f}".format(income_sum) }}</p></div>
+          <div class="bg-white p-5 rounded-2xl border"><p class="text-xs text-slate-400 uppercase font-semibold">Total Expenses</p><p class="text-xl font-extrabold text-rose-600 mt-1">₹{{ "{:,.2f}".format(expense_sum) }}</p></div>
+          <div class="bg-white p-5 rounded-2xl border"><p class="text-xs text-slate-400 uppercase font-semibold">Net Profit & Loss</p><p class="text-xl font-extrabold text-indigo-600 mt-1">₹{{ "{:,.2f}".format(net_profit) }}</p></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <form action="/accounting/add" method="POST" class="bg-white p-6 rounded-2xl border border-slate-200 space-y-3 h-fit">
+            <h3 class="font-bold text-slate-800">Post Ledger Entry</h3>
+            <select name="entry_type" class="w-full px-3 py-2 text-sm border rounded-xl bg-white"><option>Income</option><option>Expense</option></select>
+            <select name="account" class="w-full px-3 py-2 text-sm border rounded-xl bg-white">
+              <option>Bank</option><option>Cash</option><option>Receivable</option><option>Payable</option>
+            </select>
+            <input name="category" required placeholder="Category (e.g. GST, Payroll, Sales)" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="amount" type="number" step="0.01" required placeholder="Amount (₹)" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="gst_amount" type="number" step="0.01" value="0" placeholder="GST Tax Amount (₹)" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="description" placeholder="Narration / Description" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="date" type="date" value="{{ today }}" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <button class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold">Post to Ledger</button>
+          </form>
+
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div class="p-5 border-b"><h3 class="font-bold text-slate-800">General Ledger, Cash/Bank, Payables/Receivables & GST</h3></div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                  <tr><th class="py-3 px-4">Date</th><th class="py-3 px-4">Type / Account</th><th class="py-3 px-4">Category</th><th class="py-3 px-4 text-right">GST</th><th class="py-3 px-4 text-right">Amount</th></tr>
+                </thead>
+                <tbody class="divide-y">
+                  {% for l in ledger %}
+                  <tr>
+                    <td class="py-3 px-4 text-xs font-mono">{{ l.date }}</td>
+                    <td class="py-3 px-4 font-semibold">{{ l.entry_type }} • <span class="text-indigo-600">{{ l.account }}</span></td>
+                    <td class="py-3 px-4">{{ l.category }} <span class="text-xs text-slate-400">({{ l.description }})</span></td>
+                    <td class="py-3 px-4 text-right text-xs">₹{{ "{:,.2f}".format(l.gst_amount) }}</td>
+                    <td class="py-3 px-4 text-right font-bold {{ 'text-emerald-600' if l.entry_type == 'Income' else 'text-rose-600' }}">₹{{ "{:,.2f}".format(l.amount) }}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-hr" class="tab-panel space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <form action="/hr/employee/add" method="POST" class="bg-white p-6 rounded-2xl border border-slate-200 space-y-3 h-fit">
+            <h3 class="font-bold text-slate-800">Add Employee Profile</h3>
+            <input name="emp_code" required placeholder="Emp Code (e.g. EMP-06)" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="name" required placeholder="Employee Name" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="department" required placeholder="Department" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="role" required placeholder="Designation / Role" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="base_salary" type="number" step="100" required placeholder="Monthly Salary (₹)" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <button class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold">Add Employee</button>
+          </form>
+
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div class="p-5 border-b"><h3 class="font-bold text-slate-800">Attendance, Leave & Salary Records</h3></div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                  <tr><th class="py-3 px-4">Employee</th><th class="py-3 px-4">Salary</th><th class="py-3 px-4">Attendance</th><th class="py-3 px-4">Leave</th><th class="py-3 px-4">Payroll</th></tr>
+                </thead>
+                <tbody class="divide-y">
+                  {% for emp in employees %}
+                  <tr>
+                    <td class="py-3 px-4"><p class="font-semibold">{{ emp.name }}</p><p class="text-xs text-slate-500">{{ emp.emp_code }} • {{ emp.department }} ({{ emp.role }})</p></td>
+                    <td class="py-3 px-4 font-bold">₹{{ "{:,.0f}".format(emp.base_salary) }}</td>
+                    <td class="py-3 px-4 text-xs font-semibold">{{ emp.attendance_status }}</td>
+                    <td class="py-3 px-4 text-xs">{{ emp.leave_status }}</td>
+                    <td class="py-3 px-4">
+                      <form action="/hr/update/{{ emp.id }}" method="POST" class="flex items-center gap-1">
+                        <select name="attendance_status" class="text-xs border rounded-lg px-1.5 py-1 bg-white">
+                          <option {{ 'selected' if emp.attendance_status == 'Present' }}>Present</option>
+                          <option {{ 'selected' if emp.attendance_status == 'Late' }}>Late</option>
+                          <option {{ 'selected' if emp.attendance_status == 'On Leave' }}>On Leave</option>
+                        </select>
+                        <select name="payroll_status" class="text-xs border rounded-lg px-1.5 py-1 bg-white">
+                          <option {{ 'selected' if emp.payroll_status == 'Paid' }}>Paid</option>
+                          <option {{ 'selected' if emp.payroll_status == 'Processed' }}>Processed</option>
+                        </select>
+                        <button class="px-2 py-1 text-xs bg-indigo-600 text-white rounded-lg">Save</button>
+                      </form>
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-projects" class="tab-panel space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <form action="/projects/add" method="POST" class="bg-white p-6 rounded-2xl border border-slate-200 space-y-3 h-fit">
+            <h3 class="font-bold text-slate-800">Create Project & Assign Task</h3>
+            <input name="project_name" required placeholder="Project Name" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="task_title" required placeholder="Task Deliverable" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="assignee" required placeholder="Assigned To" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="team" required placeholder="Team Name" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <div class="grid grid-cols-2 gap-2">
+              <input name="deadline" type="date" value="{{ today }}" class="px-3 py-2 text-sm border rounded-xl" />
+              <input name="progress" type="number" min="0" max="100" value="50" placeholder="Progress %" class="px-3 py-2 text-sm border rounded-xl" />
+            </div>
+            <button class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold">Add Task</button>
+          </form>
+
+          <div class="lg:col-span-2 space-y-3">
+            {% for pr in projects %}
+            <div class="bg-white p-5 rounded-2xl border border-slate-200">
+              <div class="flex flex-wrap justify-between items-center gap-2">
+                <div>
+                  <span class="text-xs font-bold text-indigo-600 uppercase">{{ pr.project_name }} • {{ pr.team }}</span>
+                  <h4 class="font-bold text-slate-900 text-base">{{ pr.task_title }}</h4>
+                  <p class="text-xs text-slate-500">Owner: {{ pr.assignee }} • Deadline: {{ pr.deadline }}</p>
+                </div>
+                <span class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100">{{ pr.progress }}% — {{ pr.status }}</span>
+              </div>
+              <div class="w-full bg-slate-100 h-2.5 rounded-full mt-3 overflow-hidden">
+                <div class="bg-indigo-600 h-full rounded-full" style="width: {{ pr.progress }}%"></div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-operations" class="tab-panel space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <form action="/operations/add" method="POST" class="bg-white p-6 rounded-2xl border border-slate-200 space-y-3 h-fit">
+            <h3 class="font-bold text-slate-800">Log Daily Operation / Workflow</h3>
+            <input name="title" required placeholder="Operation / Work Allocation Title" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="owner" required placeholder="Operations Owner" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <select name="stage" class="w-full px-3 py-2 text-sm border rounded-xl bg-white">
+              <option>Daily Operations</option>
+              <option>Work Allocation</option>
+              <option>Process Tracking</option>
+              <option>Approval Workflow</option>
+            </select>
+            <select name="approval_status" class="w-full px-3 py-2 text-sm border rounded-xl bg-white">
+              <option>Pending</option><option>Approved</option>
+            </select>
+            <button class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold">Create Operation</button>
+          </form>
+
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div class="p-5 border-b"><h3 class="font-bold text-slate-800">Operations Activity & Approval Queue</h3></div>
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                <tr><th class="py-3 px-4">Code</th><th class="py-3 px-4">Activity</th><th class="py-3 px-4">Stage & Owner</th><th class="py-3 px-4">Approval</th></tr>
+              </thead>
+              <tbody class="divide-y">
+                {% for op in operations %}
+                <tr>
+                  <td class="py-3 px-4 font-mono text-xs">{{ op.op_code }}</td>
+                  <td class="py-3 px-4 font-semibold">{{ op.title }}</td>
+                  <td class="py-3 px-4 text-xs">{{ op.stage }} • {{ op.owner }}</td>
+                  <td class="py-3 px-4">
+                    {% if op.approval_status == 'Approved' %}
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">Approved</span>
+                    {% else %}
+                    <form action="/operations/approve/{{ op.id }}" method="POST" class="inline">
+                      <button class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500 text-white hover:bg-amber-600">Approve</button>
+                    </form>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-reports" class="tab-panel space-y-6">
+        <div class="bg-white p-6 rounded-2xl border border-slate-200">
+          <h3 class="font-bold text-slate-800 text-base mb-1">Reports & Analytics Export Center</h3>
+          <p class="text-xs text-slate-500 mb-5">Download real-time CSV reports generated directly from SQLite tables</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <a href="/reports/export/sales" class="p-4 rounded-xl border hover:border-indigo-500 bg-slate-50 hover:bg-indigo-50/40 transition block">
+              <p class="font-bold text-sm text-slate-900">Sales Report</p>
+              <p class="text-xs text-indigo-600 mt-1">Download CSV ↓</p>
+            </a>
+            <a href="/reports/export/purchase" class="p-4 rounded-xl border hover:border-indigo-500 bg-slate-50 hover:bg-indigo-50/40 transition block">
+              <p class="font-bold text-sm text-slate-900">Purchase Report</p>
+              <p class="text-xs text-indigo-600 mt-1">Download CSV ↓</p>
+            </a>
+            <a href="/reports/export/financial" class="p-4 rounded-xl border hover:border-indigo-500 bg-slate-50 hover:bg-indigo-50/40 transition block">
+              <p class="font-bold text-sm text-slate-900">Financial & GST</p>
+              <p class="text-xs text-indigo-600 mt-1">Download CSV ↓</p>
+            </a>
+            <a href="/reports/export/performance" class="p-4 rounded-xl border hover:border-indigo-500 bg-slate-50 hover:bg-indigo-50/40 transition block">
+              <p class="font-bold text-sm text-slate-900">Performance</p>
+              <p class="text-xs text-indigo-600 mt-1">Download CSV ↓</p>
+            </a>
+            <a href="/reports/export/stock" class="p-4 rounded-xl border hover:border-indigo-500 bg-slate-50 hover:bg-indigo-50/40 transition block">
+              <p class="font-bold text-sm text-slate-900">Custom Stock</p>
+              <p class="text-xs text-indigo-600 mt-1">Download CSV ↓</p>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-system" class="tab-panel space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <form action="/system/user/add" method="POST" class="bg-white p-6 rounded-2xl border border-slate-200 space-y-3">
+            <h3 class="font-bold text-slate-800">User Account & Role</h3>
+            <input name="username" required placeholder="Username" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="full_name" required placeholder="Full Name" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="role" required placeholder="Role (e.g. Auditor)" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="branch" value="Lucknow HQ" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="permissions" value="READ, WRITE, APPROVE" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <button class="w-full py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-semibold">Create User</button>
+          </form>
+
+          <form action="/system/branch/add" method="POST" class="bg-white p-6 rounded-2xl border border-slate-200 space-y-3">
+            <h3 class="font-bold text-slate-800">Add Branch Location</h3>
+            <input name="code" required placeholder="Branch Code (e.g. BR-BLR)" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="name" required placeholder="Branch Name" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="city" required placeholder="City" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="head" required placeholder="Branch Head" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <button class="w-full py-2.5 bg-slate-900 text-white rounded-xl text-sm font-semibold">Add Branch</button>
+          </form>
+
+          <form action="/system/config/save" method="POST" class="bg-white p-6 rounded-2xl border border-slate-200 space-y-3">
+            <h3 class="font-bold text-slate-800">System & Approval Config</h3>
+            <input name="company_name" value="{{ config.company_name }}" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="currency" value="{{ config.currency }}" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="default_gst" value="{{ config.default_gst }}" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <input name="approval_threshold" value="{{ config.approval_threshold }}" class="w-full px-3 py-2 text-sm border rounded-xl" />
+            <button class="w-full py-2.5 bg-emerald-600 text-white rounded-xl text-sm font-semibold">Save Settings</button>
+          </form>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div class="p-5 border-b font-bold text-slate-800">Audit Logs & Activity Trail</div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 uppercase text-slate-500">
+                <tr><th class="py-2.5 px-4">Timestamp</th><th class="py-2.5 px-4">User</th><th class="py-2.5 px-4">Module</th><th class="py-2.5 px-4">Action</th><th class="py-2.5 px-4">Details</th></tr>
+              </thead>
+              <tbody class="divide-y">
+                {% for log in audit_logs %}
+                <tr>
+                  <td class="py-2.5 px-4 font-mono">{{ log.timestamp }}</td>
+                  <td class="py-2.5 px-4 font-semibold">{{ log.user }}</td>
+                  <td class="py-2.5 px-4">{{ log.module }}</td>
+                  <td class="py-2.5 px-4 font-bold text-indigo-600">{{ log.action }}</td>
+                  <td class="py-2.5 px-4">{{ log.details }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    const titles = {
+      overview: 'Executive Overview',
+      crm: '1. CRM & Customer Management',
+      sales: '2. Sales Management & Billing',
+      purchase: '3. Purchase & Supplier Management',
+      inventory: '4. Inventory & Warehouse Control',
+      accounting: '5. Accounting, Finance & GST',
+      hr: '6. HR, Attendance & Payroll',
+      projects: '7. Project & Task Management',
+      operations: '8. Operations & Approval Workflows',
+      reports: '9. Reports & CSV Analytics Center',
+      system: '10. Users, Branches, Config & Audit Logs'
+    };
+
+    function showTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      document.getElementById('tab-' + tabId)?.classList.add('active');
+      document.querySelector(`.nav-item[data-tab="${tabId}"]`)?.classList.add('active');
+      document.getElementById('header-title').textContent = titles[tabId] || 'VanguardERP';
+      if (window.location.hash !== '#' + tabId) history.replaceState(null, '', '#' + tabId);
+    }
+
+    if (window.location.hash) {
+      const h = window.location.hash.replace('#', '');
+      if (titles[h]) showTab(h);
+    }
+
+    new Chart(document.getElementById('financeChart'), {
+      type: 'bar',
+      data: {
+        labels: ['Total Income', 'Total Expenses', 'Net Profit'],
+        datasets: [{
+          label: 'Amount (₹)',
+          data: [{{ income_sum }}, {{ expense_sum }}, {{ net_profit }}],
+          backgroundColor: ['#10b981', '#f43f5e', '#4f46e5'],
+          borderRadius: 8
+        }]
+      },
+      options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+    });
+
+    new Chart(document.getElementById('stockChart'), {
+      type: 'doughnut',
+      data: {
+        labels: [{% for p in products %}'{{ p.sku }}'{% if not loop.last %}, {% endif %}{% endfor %}],
+        datasets: [{
+          data: [{% for p in products %}{{ p.stock }}{% if not loop.last %}, {% endif %}{% endfor %}],
+          backgroundColor: ['#4f46e5', '#06b6d4', '#f59e0b', '#10b981', '#8b5cf6']
+        }]
+      }
+    });
+  </script>
+</body>
+</html>
